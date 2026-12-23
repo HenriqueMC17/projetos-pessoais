@@ -1,0 +1,38 @@
+name: Apps Script CI
+
+on:
+  push:
+    branches: [main, 'refactor/**']
+    paths:
+      - 'AppScript/**'
+      - '.github/workflows/apps-script-ci.yml'
+  pull_request:
+    paths:
+      - 'AppScript/**'
+      - '.github/workflows/apps-script-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run static, syntax, global scope, and security checks
+        run: node AppScript/scripts/verify.mjs
+
+      - name: Run unit tests
+        run: >
+          node --test
+          "AppScript/Controle_de_Atendimentos/tests/*.test.js"
+          "AppScript/Controle_de_Receptiva/tests/*.test.js"
+          "AppScript/Leads_CCBEU_Vendas/tests/*.test.js"
+          "AppScript/Verificao_de_Duplicidade/tests/*.test.js"
