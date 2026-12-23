@@ -1,55 +1,32 @@
-# Leads & Sales Distribution System - CCBEU
+# Leads CCBEU Vendas
 
-## 🚀 Overview
-The **Leads Distribution System** is a professional-grade automation solution built on **Google Apps Script** to manage, distribute, and audit sales leads within the CCBEU ecosystem. It implements a balanced distribution algorithm to ensure fair lead assignment among vendors while maintaining strict data integrity and auditability.
+Sistema modular de distribuição balanceada (*round-robin*), controle de permissões (RBAC *fail-closed*), gestão de abas de vendedores e auditoria de inconsistências.
 
-## 🏛️ Architecture & Governance
-This project follows **Clean Architecture** principles adapted for the Google Apps Script environment, prioritizing modularity, resilience, and maintainability.
+## Estrutura
 
-- **Modular Design:** Functional separation of concerns (Business Logic, UI, Auth, Utilities).
-- **Resilience:** Centralized `ErrorHandler` to manage UI notifications and silent failure logging.
-- **Imutability:** Configuration constants are frozen at runtime using `Object.freeze()` to prevent accidental state corruption.
-- **Type Safety (Logic):** Rigorous validation of spreadsheet objects and input parameters.
+- `src/appsscript.json` — escopos mínimos (`spreadsheets.currentonly`, `script.container.ui`, `userinfo.email`; sem escopos de Gmail não utilizados).
+- `src/config.js` — constantes congeladas (`deepFreeze`) sem PII/e-mails hardcoded.
+- `src/core/leadsDomain.js` — validação, planejamento *round-robin*, resolução dinâmica da coluna `Status` na auditoria (corrige divergência col F vs col I) e diff mínimo de editores.
+- `src/adapters/` — `propertiesAdapter.js`, `authAdapter.js` (Fail-Closed + suporte a Shared Drives), `sheetsAdapter.js`.
+- `src/services/` — `distributionService.js`, `auditService.js`, `permissionsService.js`, `vendorService.js` (todos com `LockService` e bloqueio contra mutação/exclusão de abas de sistema).
+- `src/triggers/events.js` — entry points globais preservados.
+- `src/dialog*.html` — templates HTML planos com construção DOM via `textContent` (proteção total contra XSS).
+- `tests/leadsDomain.test.js` — testes unitários puros.
 
-## 🛠️ Technology Stack
-- **Runtime:** Google Apps Script (V8 Engine)
-- **Frontend:** HTML5, CSS3, JavaScript (via Google HTML Service)
-- **Database:** Google Sheets (SpreadsheetApp API)
-- **Communication:** GmailApp for notifications
+## Configuração (`ScriptProperties`)
 
-## 📁 File Structure & Responsibilities
+| Chave | Obrigatório | Formato / Exemplo |
+| --- | --- | --- |
+| `ADMIN_EMAILS_JSON` | Recomendado | `["admin@dominio.org","gestao@dominio.org"]` |
+| `GESTORA_EMAIL` | Opcional | `gestao@dominio.org` |
+| `SELLER_EMAILS_JSON` | Opcional | `{"jose":"jose@dominio.org"}` |
+| `SYSTEM_SHEETS_JSON` | Opcional | `["Dashboard","Config"]` (além de `Base_Geral`) |
 
-| File | Responsibility |
-| :--- | :--- |
-| `config.js` | Global constants, environment variables, and vendor settings. |
-| `utils.js` | Shared utility functions and the centralized `ErrorHandler` class. |
-| `menu.js` | Spreadsheet UI initialization and top-menu event handlers. |
-| `distribuicao.js` | Core lead distribution algorithm (Balanced Distribution). |
-| `vendedores.js` | CRUD operations for vendor management and assignment. |
-| `auditoria.js` | Data validation, duplicate checking, and audit report generation. |
-| `permissoes.js` | Security layer for managing access to specific sheets or actions. |
-| `htmlTemplates.js` | UI/UX components for dialogs and sidebars. |
+> Sem `ADMIN_EMAILS_JSON`, apenas o proprietário da planilha consegue executar operações administrativas (`aplicarPermissoes`, `cadastrarVendedor`, `renomearVendedor`, `removerVendedor`, `reatribuirVendedor`).
 
-## ⚙️ Core Components
+## Migração e Deploy
 
-### 🛡️ ErrorHandler
-A centralized utility that wraps complex operations. It ensures that any runtime error is captured and presented to the user via a friendly UI alert while preventing script execution from hanging.
-
-### ⚖️ Balanced Distribution
-The distribution logic calculates the current load per vendor and assigns new leads focusing on equity, avoiding bottlenecks and ensuring all leads are processed promptly.
-
-## 🔧 Installation & Setup
-1.  **Project Creation:** Create a New Project in [Google Apps Script](https://script.google.com/).
-2.  **File Import:** Copy all `.js` files to the project (Rename `.js` to `.gs` in the Google Editor).
-3.  **Config Hub:** Update `config.js` with your specific Spreadsheet IDs, Sheet Names, and Vendor Emails.
-    - *Note: Configuration objects are frozen; updates must be made directly in the source.*
-4.  **Triggers:** Run `onOpen` manually once to initialize the menu or reload the spreadsheet.
-
-## 🛡️ Security & Performance
-- **Zero-Trust Input:** All UI inputs are sanitized before being written to the spreadsheet.
-- **Batch Operations:** Uses `getValues()` and `setValues()` to minimize API calls (Big-O optimization).
-- **Menu Protection:** Permission checks are performed before opening administrative dialogs.
-
----
-**Status:** `v3.1 - Refactored & Modularized`
-**Senior Architect:** HenriqueMC17
+1. Copie `.clasp.json.example` para `.clasp.json` e defina o `scriptId`.
+2. Cadastre `ADMIN_EMAILS_JSON` (e opcionalmente `SELLER_EMAILS_JSON` / `SYSTEM_SHEETS_JSON`) em **Propriedades do script**.
+3. Execute `clasp push` e autorize os escopos declarados em `src/appsscript.json`.
+4. Verifique se `Base_Geral` e as abas de vendedores possuem cabeçalho na linha 1 (a auditoria detecta dinamicamente a coluna `Status`).

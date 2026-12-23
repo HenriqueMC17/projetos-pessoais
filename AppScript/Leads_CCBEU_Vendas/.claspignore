@@ -1,0 +1,12 @@
+tests/**
+**/*.test.js
+**/*.spec.js
+**/*.md
+node_modules/**
+.git/**
+.vscode/**
+.env
+.env.*
+.clasp.json.example
+package.json
+package-lock.json

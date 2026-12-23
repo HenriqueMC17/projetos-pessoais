@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <base target="_top">
+  <title>Auditoria dos Leads</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+      padding: 24px;
+      min-height: 100vh;
+    }
+    .header {
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid #e2e8f0;
+      padding-bottom: 16px;
+    }
+    h1 { font-size: 22px; font-weight: 700; color: #1e3a8a; }
+    .status-badge { padding: 6px 12px; border-radius: 9999px; font-size: 13px; font-weight: 600; background: #e2e8f0; color: #475569; }
+    .loading-container { display: flex; flex-direction: column; align-items: center; padding: 60px 0; }
+    .spinner { width: 38px; height: 38px; border: 4px solid #e2e8f0; border-top-color: #2563eb; border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 14px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .section-card { background: #fff; border-radius: 12px; border: 1px solid #e2e8f0; padding: 20px; margin-bottom: 20px; }
+    .section-title { font-size: 16px; font-weight: 700; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
+    .section-title.alerta { color: #b45309; }
+    .section-title.erro { color: #b91c1c; }
+    .count-tag { font-size: 12px; padding: 2px 8px; border-radius: 4px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .alerta .count-tag { background: #fef3c7; color: #92400e; }
+    .erro .count-tag { background: #fee2e2; color: #991b1b; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; text-align: left; font-variant-numeric: tabular-nums; }
+    th { background: #f1f5f9; color: #475569; font-weight: 600; padding: 10px 12px; border-bottom: 2px solid #e2e8f0; }
+    td { padding: 10px 12px; border-bottom: 1px solid #e2e8f0; color: #334155; }
+    .no-issues { padding: 12px; border-radius: 8px; background: #f0fdf4; color: #166534; font-weight: 500; font-size: 13px; border: 1px solid #bbf7d0; }
+    .error-alert { padding: 16px; border-radius: 8px; background: #fef2f2; color: #991b1b; border: 1px solid #fca5a5; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>🕵️ Relatório de Auditoria dos Leads</h1>
+    <span class="status-badge" id="status-badge" role="status" aria-live="polite">Analisando base de leads...</span>
+  </div>
+  <div id="content">
+    <div class="loading-container">
+      <div class="spinner"></div>
+      <p style="font-weight:500;color:#64748b;">Processando dados e verificando consistência...</p>
+    </div>
+  </div>
+  <script>
+    const HEADER_LABELS = {
+      id: 'ID Lead',
+      linha: 'Linha',
+      linhas: 'Linhas Duplicadas',
+      quantidade: 'Ocorrências',
+      vendedor: 'Vendedor',
+      base: 'Status Base Geral',
+      vendedorStatus: 'Status na Aba do Vendedor',
+      vendedorCorreto: 'Vendedor Correto (Base)',
+      vendedorErrado: 'Vendedor da Aba Atual',
+      statusBase: 'Status do Lead',
+      status: 'Status'
+    };
+
+    function createBlock(container, title, rows, level) {
+      const card = document.createElement('div');
+      card.className = 'section-card';
+
+      const header = document.createElement('div');
+      header.className = 'section-title ' + level;
+
+      const titleSpan = document.createElement('span');
+      titleSpan.textContent = title;
+      const countSpan = document.createElement('span');
+      countSpan.className = 'count-tag';
+      countSpan.textContent = String(rows.length);
+
+      header.appendChild(titleSpan);
+      header.appendChild(countSpan);
+      card.appendChild(header);
+
+      if (rows.length === 0) {
+        const ok = document.createElement('div');
+        ok.className = 'no-issues';
+        ok.textContent = '✓ Nenhuma inconsistência encontrada.';
+        card.appendChild(ok);
+        container.appendChild(card);
+        return;
+      }
+
+      const table = document.createElement('table');
+      const cols = Object.keys(rows[0]);
+      const thead = document.createElement('thead');
+      const headRow = document.createElement('tr');
+      cols.forEach(function(col) {
+        const th = document.createElement('th');
+        th.textContent = HEADER_LABELS[col] || col;
+        headRow.appendChild(th);
+      });
+      thead.appendChild(headRow);
+      table.appendChild(thead);
+
+      const tbody = document.createElement('tbody');
+      rows.forEach(function(item) {
+        const tr = document.createElement('tr');
+        cols.forEach(function(col) {
+          const td = document.createElement('td');
+          td.textContent = item[col] !== undefined && item[col] !== null ? String(item[col]) : '';
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+
+      const wrap = document.createElement('div');
+      wrap.className = 'table-wrap';
+      wrap.appendChild(table);
+      card.appendChild(wrap);
+      container.appendChild(card);
+    }
+
+    google.script.run
+      .withSuccessHandler(function(result) {
+        const badge = document.getElementById('status-badge');
+        badge.textContent = 'Auditoria Concluída';
+        badge.style.backgroundColor = '#d1fae5';
+        badge.style.color = '#065f46';
+
+        const content = document.getElementById('content');
+        content.replaceChildren();
+        createBlock(content, 'Leads Duplicados (ID)', result.duplicados || [], 'erro');
+        createBlock(content, 'Divergências de Status (Base vs Vendedor)', result.divergencias || [], 'alerta');
+        createBlock(content, 'Leads Atribuídos Sem Status na Base', result.semStatus || [], 'alerta');
+        createBlock(content, 'Leads Sem Data de Primeiro Contato (Em Andamento)', result.semPrimeiroContato || [], 'alerta');
+        createBlock(content, 'Leads Associados a Vendedor Incorreto', result.inconsistenciasDistribuicao || [], 'erro');
+      })
+      .withFailureHandler(function(error) {
+        const badge = document.getElementById('status-badge');
+        badge.textContent = 'Falha na Auditoria';
+        badge.style.backgroundColor = '#fee2e2';
+        badge.style.color = '#991b1b';
+
+        const content = document.getElementById('content');
+        content.replaceChildren();
+        const alertBox = document.createElement('div');
+        alertBox.className = 'error-alert';
+        const h3 = document.createElement('h3');
+        h3.style.marginBottom = '6px';
+        h3.textContent = 'Erro ao executar auditoria';
+        const p = document.createElement('p');
+        p.textContent = (error && error.message) ? error.message : 'Erro desconhecido ao processar planilhas.';
+        alertBox.appendChild(h3);
+        alertBox.appendChild(p);
+        content.appendChild(alertBox);
+      })
+      .executarAuditoria();
+  </script>
+</body>
+</html>

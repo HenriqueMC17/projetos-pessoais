@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <base target="_top">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #fff; color: #0f172a; padding: 16px; }
+    h2 { font-size: 18px; font-weight: 700; color: #991b1b; margin-bottom: 16px; text-align: center; }
+    label { font-weight: 600; font-size: 13px; display: block; margin-bottom: 5px; color: #475569; }
+    input { width: 100%; padding: 8px 12px; margin-bottom: 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; background: #f8fafc; }
+    input:focus { outline: none; border-color: #dc2626; background: #fff; box-shadow: 0 0 0 3px rgba(220,38,38,.15); }
+    .alert-container { padding: 10px; border-radius: 6px; margin-bottom: 12px; font-size: 12px; display: none; font-weight: 500; white-space: pre-line; }
+    .alert-container.error { background: #fef2f2; color: #991b1b; border: 1px solid #fca5a5; display: block; }
+    .alert-container.success { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; display: block; }
+    .warning-text { font-size: 11px; color: #64748b; margin-bottom: 12px; text-align: center; line-height: 1.4; }
+    button { background: #b91c1c; color: #fff; padding: 10px; border: none; cursor: pointer; font-size: 13px; font-weight: 600; width: 100%; border-radius: 6px; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <form id="removeForm" novalidate>
+    <h2>❌ Remover Vendedor</h2>
+    <div id="alert" class="alert-container" role="alert" aria-live="polite"></div>
+    <label for="nome">Nome da aba do vendedor:</label>
+    <input id="nome" type="text" maxlength="100" placeholder="Ex: Vendedor_Inativo" required>
+    <p class="warning-text">⚠️ Esta ação removerá permanentemente a aba do vendedor e limpará as referências na Base_Geral.</p>
+    <button id="btn" type="submit">Remover Vendedor</button>
+  </form>
+  <script>
+    function showMsg(txt, type) {
+      const box = document.getElementById('alert');
+      box.textContent = txt;
+      box.className = type ? ('alert-container ' + type) : 'alert-container';
+    }
+    document.getElementById('removeForm').addEventListener('submit', function(event) {
+      event.preventDefault();
+      const nome = document.getElementById('nome').value.trim();
+      const btn = document.getElementById('btn');
+      if (!nome) {
+        showMsg('Informe o nome da aba.', 'error');
+        return;
+      }
+      if (!confirm('Tem certeza que deseja remover o vendedor "' + nome + '"?\nEsta operação é irreversível.')) {
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'Removendo...';
+      showMsg('', '');
+      google.script.run
+        .withSuccessHandler(function(msg) {
+          showMsg(msg, 'success');
+          setTimeout(function() { google.script.host.close(); }, 3000);
+        })
+        .withFailureHandler(function(error) {
+          btn.disabled = false;
+          btn.textContent = 'Remover Vendedor';
+          showMsg('Erro: ' + (error && error.message ? error.message : 'falha ao remover.'), 'error');
+        })
+        .removerVendedor(nome);
+    });
+  </script>
+</body>
+</html>
